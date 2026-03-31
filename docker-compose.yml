@@ -1,0 +1,48 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - rag-network
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+  app:
+    build: .
+    container_name: rag-app
+    depends_on:
+      - ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - CHROMA_DB_PATH=/app/chroma_db
+    volumes:
+      - ./chroma_db:/app/chroma_db
+      - ./docs:/app/docs
+    networks:
+      - rag-network
+    stdin_open: true # For interactive CLI later
+    tty: true        # For interactive CLI later
+    command: >
+      sh -c "python src/init_ollama.py && python src/generator.py"
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 1G
+
+networks:
+  rag-network:
+    driver: bridge
+
+volumes:
+  ollama_data:
